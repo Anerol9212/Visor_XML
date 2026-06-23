@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Visor de XML</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+        }
+        
+        /* Estilos de la barra espaciadora (scroll) para que se vea moderna */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        /* Estilos para el visor XML */
+        .xml-container {
+            font-family: 'Courier New', Courier, monospace;
+            background-color: #1e1e1e;
+            color: #d4d4d4;
+            padding: 1.5rem;
+            border-radius: 0.5rem;
+            overflow-x: auto;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            min-height: 100%;
+        }
+
+        .xml-node {
+            margin-left: 20px;
+            border-left: 1px dotted #555;
+            padding-left: 10px;
+        }
+
+        /* Colores de sintaxis tipo VS Code */
+        .xml-tag { color: #569cd6; font-weight: bold; }
+        .xml-tag-brackets { color: #808080; }
+        .xml-attr-name { color: #9cdcfe; }
+        .xml-attr-value { color: #ce9178; }
+        .xml-text-content { color: #d4d4d4; }
+        .xml-comment { color: #6a9955; font-style: italic; }
+
+        /* Estado activo de la lista */
+        .list-item-active {
+            background-color: #eef2ff !important;
+            border-left-width: 4px;
+            border-left-color: #4f46e5;
+        }
+    </style>
+</head>
+<body class="h-screen w-full flex overflow-hidden text-gray-800">
+
+    <!-- BARRA LATERAL (LISTA DE ARCHIVOS) -->
+    <div class="w-1/3 min-w-[320px] max-w-md bg-white border-r border-gray-200 flex flex-col shadow-lg z-10">
+        
+        <!-- Cabecera de la barra lateral -->
+        <div class="p-5 border-b border-gray-200 bg-gray-50">
+            <h1 class="text-xl font-extrabold text-gray-900 mb-4 flex items-center">
+                <svg class="w-6 h-6 mr-2 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 002-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg>
+                Visor XML
+            </h1>
+            
+            <!-- Botón para seleccionar carpeta -->
+            <label for="folder-input" class="w-full flex items-center justify-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 cursor-pointer transition-colors">
+                <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"></path></svg>
+                Seleccionar Carpeta
+            </label>
+            <!-- Permite seleccionar un directorio y todos sus archivos -->
+            <input id="folder-input" type="file" webkitdirectory directory multiple class="hidden" />
+            <p class="text-xs text-gray-500 mt-2 text-center" id="folder-status">Sube una carpeta para analizar sus archivos</p>
+        </div>
+
+        <!-- Barra de Búsqueda -->
+        <div class="p-4 border-b border-gray-200">
+            <div class="relative">
+                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                    <svg class="h-5 w-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                </div>
+                <input type="text" id="search-input" disabled class="block w-full pl-10 pr-3 py-2 border border-gray-300 rounded-md leading-5 bg-gray-50 placeholder-gray-500 focus:outline-none focus:placeholder-gray-400 focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm transition duration-150 ease-in-out" placeholder="Buscar por receptor, archivo o total...">
+            </div>
+        </div>
+
+        <!-- Lista de Archivos -->
+        <div id="xml-list-container" class="flex-1 overflow-y-auto p-2 space-y-1 bg-gray-50">
+            <!-- Estado inicial vacío -->
+            <div class="h-full flex flex-col items-center justify-center text-gray-400 px-4 text-center">
+                <svg class="w-12 h-12 mb-3 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 13h6m-3-3v6m5 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                <p class="text-sm">No hay archivos cargados.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- VISOR PRINCIPAL (ÁREA DERECHA) -->
+    <div class="flex-1 flex flex-col bg-[#1e1e1e] relative w-full overflow-hidden">
+        
+        <!-- Header del visor (SIEMPRE VISIBLE AHORA) -->
+        <div id="viewer-header" class="h-16 min-h-[4rem] border-b border-[#333] flex items-center justify-between px-6 bg-[#252526] w-full">
+            <h2 id="current-file-name" class="text-gray-300 font-medium truncate w-1/4 mr-4 text-sm">Esperando archivo...</h2>
+            
+            <!-- Buscador interno del XML -->
+            <div id="xml-search-container" class="flex-1 max-w-md mx-4 relative">
+                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                    <svg class="h-4 w-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                </div>
+                <!-- El input comienza deshabilitado -->
+                <input type="text" id="xml-search-input" disabled class="block w-full pl-9 pr-28 py-1.5 border border-[#555] rounded-md leading-5 bg-[#2d2d2d] text-white placeholder-gray-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm transition duration-150 ease-in-out disabled:opacity-50 disabled:cursor-not-allowed" placeholder="Buscar texto, nodos o valores en este archivo...">
+                <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
+                    <span id="xml-match-count" class="text-xs text-yellow-500 font-medium"></span>
+                </div>
+            </div>         
+        </div>
+
+        <!-- Contenedor del código -->
+        <div id="xml-display-wrapper" class="flex-1 overflow-auto bg-[#1e1e1e]">
+            <!-- Mensaje de bienvenida del área principal -->
+            <div id="welcome-message" class="h-full flex flex-col items-center justify-center text-gray-500">
+                <svg class="w-16 h-16 mb-4 opacity-20" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"></path></svg>
+                <p class="text-lg">Selecciona un XML de la lista para visualizarlo</p>
+                <p class="text-sm mt-2 opacity-50">Luego podrás usar el buscador interno arriba</p>
+            </div>
+            
+            <!-- Aquí se inyecta el XML parseado -->
+            <div id="xml-display-area" class="xml-container hidden"></div>
+            
+            <!-- Mensaje de error -->
+            <div id="error-message" class="hidden m-6 p-4 bg-red-900/30 border border-red-800 rounded-md text-red-200">
+                <p id="error-text" class="text-sm"></p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // Referencias DOM principales
+            const folderInput = document.getElementById('folder-input');
+            const folderStatus = document.getElementById('folder-status');
+            const searchInput = document.getElementById('search-input');
+            const xmlListContainer = document.getElementById('xml-list-container');
+            const xmlDisplayArea = document.getElementById('xml-display-area');
+            const welcomeMessage = document.getElementById('welcome-message');
+            const viewerHeader = document.getElementById('viewer-header');
+            const currentFileName = document.getElementById('current-file-name');
+            const errorMessage = document.getElementById('error-message');
+            const errorText = document.getElementById('error-text');
+           // const copyBtn = document.getElementById('copy-btn');
+            
+            // Referencias del buscador interno
+            const xmlSearchInput = document.getElementById('xml-search-input');
+            const xmlMatchCount = document.getElementById('xml-match-count');
+
+            // Estado global
+            let filesData = []; 
+            let currentSelectedIndex = -1;
+
+            folderInput.addEventListener('change', async (event) => {
+                const files = Array.from(event.target.files).filter(f => 
+                    f.name.toLowerCase().endsWith('.xml') || f.type === 'text/xml'
+                );
+
+                if (files.length === 0) {
+                    alert("No se encontraron archivos XML en la carpeta seleccionada.");
+                    return;
+                }
+
+                // Resetear estado
+                filesData = [];
+                currentSelectedIndex = -1;
+                searchInput.value = '';
+                searchInput.disabled = true;
+                folderStatus.textContent = `Procesando ${files.length} archivos...`;
+                
+                // Mostrar UI de carga
+                xmlListContainer.innerHTML = `
+                    <div class="h-full flex flex-col items-center justify-center text-indigo-600">
+                        <svg class="animate-spin h-8 w-8 mb-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                        </svg>
+                        <p class="text-sm font-medium animate-pulse">Analizando XMLs...</p>
+                    </div>`;
+
+                // Procesar cada archivo asincrónicamente
+                for (let i = 0; i < files.length; i++) {
+                    const file = files[i];
+                    try {
+                        const xmlString = await readFileAsync(file);
+                        const { receptor, total } = extractNodesData(xmlString);
+                        
+                        filesData.push({
+                            id: i,
+                            file: file,
+                            name: file.name,
+                            content: xmlString,
+                            receptor: receptor,
+                            total: total
+                        });
+                    } catch (err) {
+                        console.error(`Error leyendo ${file.name}`, err);
+                    }
+                }
+
+                // Habilitar controles
+                folderStatus.textContent = `${filesData.length} archivos cargados`;
+                searchInput.disabled = false;
+                
+                // Renderizar la lista
+                renderList(filesData);
+            });
+
+            // Función para leer el archivo como Promesa
+            function readFileAsync(file) {
+                return new Promise((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onload = e => resolve(e.target.result);
+                    reader.onerror = e => reject(e);
+                    reader.readAsText(file);
+                });
+            }
+
+            // Extracción de datos inteligente (CFDI / General)
+            function extractNodesData(xmlString) {
+                let receptor = 'Desconocido';
+                let total = '0.00';
+
+                try {
+                    const parser = new DOMParser();
+                    const xmlDoc = parser.parseFromString(xmlString, "text/xml");
+                    
+                    if (xmlDoc.getElementsByTagName("parsererror").length > 0) {
+                        return { receptor: 'Error de formato', total: 'N/A' };
+                    }
+
+                    const root = xmlDoc.documentElement;
+
+                    // 1. Extraer Total
+                    if (root.hasAttribute('Total')) total = root.getAttribute('Total');
+                    else if (root.hasAttribute('total')) total = root.getAttribute('total');
+                    
+                    const totalNum = parseFloat(total);
+                    if (!isNaN(totalNum)) {
+                        total = '$' + totalNum.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                    }
+
+                    // 2. Extraer Receptor
+                    const elements = xmlDoc.getElementsByTagName('*');
+                    for (let i = 0; i < elements.length; i++) {
+                        const node = elements[i];
+                        const nodeName = node.localName ? node.localName.toLowerCase() : node.nodeName.toLowerCase();
+                        
+                        if (nodeName === 'receptor') {
+                            if (node.hasAttribute('Nombre')) receptor = node.getAttribute('Nombre');
+                            else if (node.hasAttribute('nombre')) receptor = node.getAttribute('nombre');
+                            break; 
+                        }
+                    }
+
+                } catch (e) {
+                    console.error("Error extrayendo datos del nodo", e);
+                }
+
+                return { receptor, total };
+            }
+
+            // Renderiza los items en la barra lateral
+            function renderList(dataToRender) {
+                xmlListContainer.innerHTML = '';
+                
+                if (dataToRender.length === 0) {
+                    xmlListContainer.innerHTML = `
+                        <div class="p-4 text-center text-gray-500 text-sm">
+                            No se encontraron coincidencias.
+                        </div>`;
+                    return;
+                }
+
+                dataToRender.forEach(item => {
+                    const div = document.createElement('div');
+                    div.className = `p-3 bg-white rounded-lg border border-gray-100 shadow-sm cursor-pointer hover:shadow-md hover:border-indigo-200 transition-all mb-2 ${currentSelectedIndex === item.id ? 'list-item-active' : ''}`;
+                    div.onclick = () => selectXml(item.id);
+
+                    div.innerHTML = `
+                        <div class="flex justify-between items-start mb-1">
+                            <h3 class="font-semibold text-sm text-gray-800 truncate pr-2" title="${item.receptor}">
+                                ${item.receptor}
+                            </h3>
+                            <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-green-100 text-green-800 whitespace-nowrap">
+                                ${item.total}
+                            </span>
+                        </div>
+                        <p class="text-xs text-gray-500 truncate" title="${item.name}">
+                            <svg class="inline w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path></svg>
+                            ${item.name}
+                        </p>
+                    `;
+                    xmlListContainer.appendChild(div);
+                });
+            }
+
+            // Filtrado de búsqueda global (lista izquierda)
+            searchInput.addEventListener('input', (e) => {
+                const term = e.target.value.toLowerCase();
+                const filtered = filesData.filter(item => 
+                    item.name.toLowerCase().includes(term) || 
+                    item.receptor.toLowerCase().includes(term) ||
+                    item.total.toLowerCase().includes(term)
+                );
+                renderList(filtered);
+            });
+
+            // Acción al hacer clic en un item de la lista
+            function selectXml(id) {
+                currentSelectedIndex = id;
+                const selectedData = filesData.find(item => item.id === id);
+                
+                // Re-renderizar lista para actualizar la clase activa visual
+                renderList(filesData.filter(item => {
+                    const term = searchInput.value.toLowerCase();
+                    return item.name.toLowerCase().includes(term) || item.receptor.toLowerCase().includes(term) || item.total.toLowerCase().includes(term);
+                }));
+
+                // Mostrar el visor
+                welcomeMessage.style.display = 'none';
+                currentFileName.textContent = selectedData.name;
+                
+                // HABILITAR EL BUSCADOR Y BOTÓN AL SELECCIONAR
+                xmlSearchInput.disabled = false;
+                xmlSearchInput.classList.remove('placeholder-gray-500');
+                xmlSearchInput.classList.add('placeholder-gray-400');
+             //   copyBtn.disabled = false;
+
+                // Limpiar buscador interno
+                xmlSearchInput.value = '';
+                xmlMatchCount.textContent = '';
+                
+                // Limpiar errores previos
+                errorMessage.classList.add('hidden');
+                xmlDisplayArea.classList.remove('hidden');
+                
+                // Procesar y mostrar el XML
+                displayXMLContent(selectedData.content);
+            }
+
+            function displayXMLContent(xmlString) {
+                try {
+                    const parser = new DOMParser();
+                    const xmlDoc = parser.parseFromString(xmlString, "text/xml");
+
+                    const parseError = xmlDoc.getElementsByTagName("parsererror");
+                    if (parseError.length > 0) {
+                        throw new Error("El archivo XML está mal formado: " + parseError[0].textContent);
+                    }
+
+                    let htmlOutput = '';
+                    for (let i = 0; i < xmlDoc.childNodes.length; i++) {
+                         htmlOutput += nodeToHtml(xmlDoc.childNodes[i]);
+                    }
+
+                    xmlDisplayArea.innerHTML = htmlOutput;
+
+                } catch (error) {
+                    xmlDisplayArea.classList.add('hidden');
+                    errorText.textContent = error.message;
+                    errorMessage.classList.remove('hidden');
+                }
+            }
+
+            // Conversión recursiva de nodo XML a HTML formateado
+            function nodeToHtml(node) {
+                let html = '';
+                switch (node.nodeType) {
+                    case Node.ELEMENT_NODE:
+                        html += '<div class="xml-node">';
+                        html += `<span class="xml-tag-brackets">&lt;</span><span class="xml-tag">${node.nodeName}</span>`;
+
+                        if (node.hasAttributes()) {
+                            const attrs = node.attributes;
+                            for (let i = 0; i < attrs.length; i++) {
+                                html += ` <span class="xml-attr-name">${attrs[i].name}</span><span class="xml-tag-brackets">=</span><span class="xml-attr-value">"${escapeHtml(attrs[i].value)}"</span>`;
+                            }
+                        }
+
+                        if (node.hasChildNodes()) {
+                            html += `<span class="xml-tag-brackets">&gt;</span>`;
+                            const children = node.childNodes;
+                            let hasElementChildren = false;
+                            
+                            for(let i=0; i<children.length; i++) {
+                                if(children[i].nodeType === Node.ELEMENT_NODE) {
+                                    hasElementChildren = true;
+                                    break;
+                                }
+                            }
+
+                            if (!hasElementChildren && children.length === 1 && children[0].nodeType === Node.TEXT_NODE) {
+                                let textContent = children[0].nodeValue.trim();
+                                if(textContent) {
+                                     html += `<span class="xml-text-content">${escapeHtml(textContent)}</span>`;
+                                }
+                            } else {
+                                for (let i = 0; i < children.length; i++) {
+                                    html += nodeToHtml(children[i]);
+                                }
+                            }
+                            html += `<div><span class="xml-tag-brackets">&lt;/</span><span class="xml-tag">${node.nodeName}</span><span class="xml-tag-brackets">&gt;</span></div>`;
+                        } else {
+                            html += `<span class="xml-tag-brackets"> /&gt;</span>`;
+                        }
+                        html += '</div>';
+                        break;
+
+                    case Node.TEXT_NODE:
+                        let text = node.nodeValue.trim();
+                        if (text) html += `<div class="xml-node"><span class="xml-text-content">${escapeHtml(text)}</span></div>`;
+                        break;
+
+                    case Node.COMMENT_NODE:
+                        html += `<div class="xml-node"><span class="xml-comment">&lt;!-- ${escapeHtml(node.nodeValue)} --&gt;</span></div>`;
+                        break;
+                    
+                    case Node.PROCESSING_INSTRUCTION_NODE:
+                         html += `<div class="xml-node"><span class="xml-tag-brackets">&lt;?</span><span class="xml-tag">${node.nodeName}</span><span class="xml-text-content"> ${escapeHtml(node.nodeValue)} </span><span class="xml-tag-brackets">?&gt;</span></div>`;
+                         break;
+                }
+                return html;
+            }
+
+            function escapeHtml(unsafe) {
+                if(typeof unsafe !== 'string') return unsafe;
+                return unsafe
+                     .replace(/&/g, "&amp;")
+                     .replace(/</g, "&lt;")
+                     .replace(/>/g, "&gt;")
+                     .replace(/"/g, "&quot;")
+                     .replace(/'/g, "&#039;");
+            }
+
+
+            // BUSCADOR INTERNO DEL XML
+            let searchTimeout;
+            
+            xmlSearchInput.addEventListener('input', (e) => {
+                clearTimeout(searchTimeout);
+                // Debounce para no trabar el navegador si el XML es gigante
+                searchTimeout = setTimeout(() => {
+                    performInnerSearch(e.target.value);
+                }, 300);
+            });
+
+            // Hotkey Ctrl + F para activar la búsqueda internamente
+            document.addEventListener('keydown', (e) => {
+                if ((e.ctrlKey || e.metaKey) && e.key === 'f') {
+                    // Si el panel derecho está activo (no hidden)
+                    if (!viewerHeader.classList.contains('hidden')) {
+                        e.preventDefault(); // Evita el buscador nativo del navegador
+                        xmlSearchInput.focus();
+                    }
+                }
+            });
+
+            function performInnerSearch(query) {
+                const container = xmlDisplayArea;
+                
+                // 1. Limpiar resultados anteriores
+                const marks = container.querySelectorAll('mark.search-highlight');
+                marks.forEach(mark => {
+                    const parent = mark.parentNode;
+                    parent.replaceChild(document.createTextNode(mark.textContent), mark);
+                    parent.normalize(); 
+                });
+                
+                xmlMatchCount.textContent = '';
+
+                if (!query.trim()) return;
+
+                // 2. Recorrer árbol para buscar matches (sólo en texto visible para no romper el HTML del visor)
+                const regex = new RegExp(`(${escapeRegExp(query)})`, 'gi');
+                const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT, null, false);
+                const nodesToModify = [];
+
+                let node;
+                while (node = walker.nextNode()) {
+                    if (regex.test(node.nodeValue)) {
+                        nodesToModify.push(node);
+                    }
+                }
+
+                let matchCount = 0;
+                let firstMatch = null;
+
+                nodesToModify.forEach(textNode => {
+                    const escapedText = escapeHtml(textNode.nodeValue);
+                    const highlightedText = escapedText.replace(regex, '<mark class="search-highlight bg-yellow-400 text-gray-900 font-bold px-0.5 rounded-sm shadow-sm">$1</mark>');
+                    
+                    const span = document.createElement('span');
+                    span.innerHTML = highlightedText;
+                    
+                    while (span.firstChild) {
+                        if (!firstMatch && span.firstChild.nodeName === 'MARK') {
+                            firstMatch = span.firstChild;
+                        }
+                        if (span.firstChild.nodeName === 'MARK') matchCount++;
+                        textNode.parentNode.insertBefore(span.firstChild, textNode);
+                    }
+                    textNode.parentNode.removeChild(textNode);
+                });
+
+                // 3. Resultado final y Scroll auto
+                if (matchCount > 0) {
+                    xmlMatchCount.textContent = `${matchCount} coincidencia${matchCount > 1 ? 's' : ''}`;
+                    if (firstMatch) {
+                        firstMatch.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    }
+                } else {
+                    xmlMatchCount.textContent = 'Sin resultados';
+                }
+            }
+
+            function escapeRegExp(string) {
+                return string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            }
+        });
+    </script>
+</body>
+</html>
